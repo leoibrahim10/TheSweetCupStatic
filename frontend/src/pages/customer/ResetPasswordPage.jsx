@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Lock, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
 import { api } from '../../services/api';
+import { assetUrl } from '../../utils/assets';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -86,7 +87,7 @@ export default function ResetPasswordPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <img src="/cup-icon.svg" alt="The Sweet Cup" style={{ width: '50px', height: '50px', margin: '0 auto 10px' }} />
+          <img src={assetUrl('/cup-icon.svg')} alt="The Sweet Cup" style={{ width: '50px', height: '50px', margin: '0 auto 10px' }} />
           <h1 style={{ fontSize: '1.6rem', color: 'var(--pink-600)', margin: '0 0 6px' }}>
             Set New Password
           </h1>

@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ShoppingBag, Clock, ArrowRight, Package, AlertCircle } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { assetUrl } from '../../utils/assets';
 
 export default function MyOrdersPage() {
   const { user, isLoggedIn, loading: authLoading } = useAuth();
@@ -69,7 +70,7 @@ export default function MyOrdersPage() {
             }}
           >
             <img
-              src="/cup-icon.svg"
+              src={assetUrl('/cup-icon.svg')}
               alt="No Orders"
               style={{ width: '70px', margin: '0 auto 16px', opacity: 0.6 }}
             />

@@ -1,6 +1,7 @@
 // frontend/src/pages/customer/AboutUsPage.jsx
 import React from 'react';
 import { Heart, Sparkles, Gift, Coffee, Star, MapPin } from 'lucide-react';
+import { assetUrl } from '../../utils/assets';
 
 export default function AboutUsPage() {
   return (
@@ -45,7 +46,7 @@ export default function AboutUsPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
-            <img src="/cup-icon.svg" alt="The Sweet Cup Icon" style={{ width: '48px', height: '48px' }} />
+            <img src={assetUrl('/cup-icon.svg')} alt="The Sweet Cup Icon" style={{ width: '48px', height: '48px' }} />
             <h2 style={{ fontSize: '1.6rem', color: 'var(--text-main)', margin: 0 }}>
               Spreading Sweet Moments Through Stationery
             </h2>

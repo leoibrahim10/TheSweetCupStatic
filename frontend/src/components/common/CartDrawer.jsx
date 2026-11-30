@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { getProductPricing } from '../../utils/pricing';
+import { assetUrl } from '../../utils/assets';
 
 export default function CartDrawer() {
   const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, cartCount } =
@@ -110,7 +111,7 @@ export default function CartDrawer() {
               }}
             >
               <img
-                src="/cup-icon.svg"
+                src={assetUrl('/cup-icon.svg')}
                 alt="Empty Cart"
                 style={{ width: '80px', margin: '0 auto 16px', opacity: 0.6 }}
               />
@@ -158,7 +159,7 @@ export default function CartDrawer() {
                     }}
                   >
                     <img
-                      src={item.image || '/cup-icon.svg'}
+                      src={item.image || assetUrl('/cup-icon.svg')}
                       alt={item.name}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />

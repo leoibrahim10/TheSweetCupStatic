@@ -4,7 +4,8 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ShoppingBag, ShieldCheck, Search, Menu, X, User, LogOut, Package } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import SweetCupWordmark, { SweetCupInline } from './SweetCupWordmark';
+import { SweetCupInline } from './SweetCupWordmark';
+import { assetUrl } from '../../utils/assets';
 
 export default function Navbar() {
   const { cartCount, setIsCartOpen } = useCart();
@@ -36,8 +37,11 @@ export default function Navbar() {
         <div className="container nav-container">
           {/* Brand */}
           <Link to="/" className="nav-brand" onClick={() => setMobileMenuOpen(false)} aria-label="The Sweet Cup — Cute things, sweet feelings">
-            <img src="/cup-icon.svg" alt="The Sweet Cup Logo" className="nav-brand-img" />
-            <SweetCupWordmark size="navbar" showTagline />
+            <img
+              src={assetUrl('/sweet-cup-logo.png')}
+              alt="The Sweet Cup — Cute things, sweet feelings"
+              style={{ height: '54px', width: 'auto', objectFit: 'contain' }}
+            />
           </Link>
 
           {/* Desktop Nav Links */}

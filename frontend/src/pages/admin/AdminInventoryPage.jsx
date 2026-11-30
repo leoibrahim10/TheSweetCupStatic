@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { getProductPricing } from '../../utils/pricing';
+import { assetUrl } from '../../utils/assets';
 
 export default function AdminInventoryPage() {
   const [inventory, setInventory] = useState([]);
@@ -399,7 +400,7 @@ export default function AdminInventoryPage() {
                 {filteredInventory.map((item) => {
                   const isOut = item.quantity === 0;
                   const isLow = item.quantity > 0 && item.quantity <= 5;
-                  const thumb = item.images && item.images.length > 0 ? item.images[0] : '/cup-icon.svg';
+                  const thumb = item.images && item.images.length > 0 ? item.images[0] : assetUrl('/cup-icon.svg');
 
                   return (
                     <tr

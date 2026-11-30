@@ -2,10 +2,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, ArrowRight } from 'lucide-react';
+import { assetUrl } from '../../utils/assets';
 
 export default function CategoryCard({ category }) {
-  const fallbackImg =
-    '/product-placeholder.svg';
+  const fallbackImg = assetUrl('/product-placeholder.svg');
 
   return (
     <Link

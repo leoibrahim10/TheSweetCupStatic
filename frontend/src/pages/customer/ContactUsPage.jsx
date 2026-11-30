@@ -1,6 +1,7 @@
 // frontend/src/pages/customer/ContactUsPage.jsx
 import React, { useState } from 'react';
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, AlertCircle, Heart } from 'lucide-react';
+import { assetUrl } from '../../utils/assets';
 
 export default function ContactUsPage() {
   const [formData, setFormData] = useState({
@@ -69,7 +70,7 @@ export default function ContactUsPage() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-              <img src="/cup-icon.svg" alt="The Sweet Cup" style={{ width: '42px', height: '42px' }} />
+              <img src={assetUrl('/cup-icon.svg')} alt="The Sweet Cup" style={{ width: '42px', height: '42px' }} />
               <div>
                 <h3 style={{ fontSize: '1.35rem', color: 'var(--pink-600)', margin: 0 }}>The Sweet Cup</h3>
                 <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>

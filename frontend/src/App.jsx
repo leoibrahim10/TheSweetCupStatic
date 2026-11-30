@@ -55,7 +55,7 @@ export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
             {/* Customer Facing Routes */}
             <Route path="/" element={<CustomerLayout />}>

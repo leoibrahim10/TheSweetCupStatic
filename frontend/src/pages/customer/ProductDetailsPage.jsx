@@ -6,6 +6,7 @@ import { api } from '../../services/api';
 import { useCart } from '../../context/CartContext';
 import { getProductPricing } from '../../utils/pricing';
 import { getStockStatus } from '../../utils/stockStatus';
+import { assetUrl } from '../../utils/assets';
 
 export default function ProductDetailsPage() {
   const { id } = useParams();
@@ -67,7 +68,7 @@ export default function ProductDetailsPage() {
   const images =
     product.images && product.images.length > 0
       ? product.images.slice(0, 5)
-      : ['/product-placeholder.svg'];
+      : [assetUrl('/product-placeholder.svg')];
 
   const stockStatus = getStockStatus(product.quantity);
   const { regularPrice, activePrice, hasDiscount } = getProductPricing(product);

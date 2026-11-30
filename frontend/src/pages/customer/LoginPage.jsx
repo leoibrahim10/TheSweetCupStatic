@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams, Link, Navigate } from 'react-router-dom';
 import { Mail, Lock, User, Phone, AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import { assetUrl } from '../../utils/assets';
 
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
@@ -92,7 +93,8 @@ export default function LoginPage() {
     setForgotSuccess('');
 
     try {
-      const redirectTo = `${window.location.origin}/reset-password`;
+      const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+      const redirectTo = `${window.location.origin}${basePath}/reset-password`;
       const res = await api.forgotPassword(forgotEmail.trim(), redirectTo);
       setForgotSuccess(
         res?.message || 'If an account exists with this email, a password reset link has been sent.'
@@ -127,18 +129,12 @@ export default function LoginPage() {
         }}
       >
         {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <img
-            src="/cup-icon.svg"
-            alt="The Sweet Cup"
-            style={{ width: '54px', height: '54px', margin: '0 auto 10px' }}
+            src={assetUrl('/sweet-cup-logo.png')}
+            alt="The Sweet Cup — Cute things, sweet feelings"
+            style={{ width: '240px', maxWidth: '100%', height: 'auto', margin: '0 auto' }}
           />
-          <h1 style={{ fontSize: '1.7rem', color: 'var(--pink-600)', margin: '0 0 6px' }}>
-            The Sweet Cup
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 600 }}>
-            Cute things, sweet feelings
-          </p>
         </div>
 
         {/* Tab Switcher */}

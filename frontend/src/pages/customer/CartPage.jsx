@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, ArrowRight, Trash2, Plus, Minus, ArrowLeft } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { getProductPricing } from '../../utils/pricing';
+import { assetUrl } from '../../utils/assets';
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, cartSubtotal, cartCount, clearCart } = useCart();
@@ -13,7 +14,7 @@ export default function CartPage() {
     return (
       <div className="container" style={{ padding: '80px 20px', textAlign: 'center' }}>
         <div className="sweet-card" style={{ maxWidth: '520px', margin: '0 auto', padding: '50px 30px' }}>
-          <img src="/cup-icon.svg" alt="Empty Cart" style={{ width: '80px', margin: '0 auto 16px', opacity: 0.7 }} />
+          <img src={assetUrl('/cup-icon.svg')} alt="Empty Cart" style={{ width: '80px', margin: '0 auto 16px', opacity: 0.7 }} />
           <h2 style={{ color: 'var(--text-main)', marginBottom: '10px' }}>Your Cart is Empty</h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: '28px', fontSize: '0.98rem' }}>
             Looks like you haven't picked your favorite Korean stationery yet. Let's find something cute!
@@ -85,7 +86,7 @@ export default function CartPage() {
                     }}
                   >
                     <img
-                      src={item.image || '/cup-icon.svg'}
+                      src={item.image || assetUrl('/cup-icon.svg')}
                       alt={item.name}
                       style={{
                         width: '76px',

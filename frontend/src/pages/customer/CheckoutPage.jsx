@@ -6,6 +6,7 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { getProductPricing } from '../../utils/pricing';
+import { assetUrl } from '../../utils/assets';
 
 export default function CheckoutPage() {
   const { cartItems, cartSubtotal, clearCart, showToast } = useCart();
@@ -373,7 +374,7 @@ export default function CheckoutPage() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <img
-                          src={item.image || '/cup-icon.svg'}
+                          src={item.image || assetUrl('/cup-icon.svg')}
                           alt={item.name}
                           style={{
                             width: '40px',

@@ -325,13 +325,14 @@ export function SweetCupInline({ light = false, style = {} }) {
       </span>
       <span
         style={{
-          fontFamily: "'Fredoka', 'Quicksand', sans-serif",
+          fontFamily: "'Playfair Display', Georgia, serif",
           fontWeight: 700,
           fontSize: '1.02em',
           color: accentColor,
           display: 'inline-flex',
           alignItems: 'baseline',
-          position: 'relative'
+          position: 'relative',
+          letterSpacing: '-0.02em'
         }}
       >
         <span>cu</span>

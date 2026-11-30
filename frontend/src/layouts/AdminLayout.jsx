@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { getStockStatus } from '../utils/stockStatus';
+import { assetUrl } from '../utils/assets';
 
 export default function AdminLayout() {
   const { user, isAdmin, loading, logout } = useAuth();
@@ -128,7 +129,7 @@ export default function AdminLayout() {
           }}
         >
           <Link to="/admin" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <img src="/cup-icon.svg" alt="The Sweet Cup" style={{ width: '36px', height: '36px' }} />
+            <img src={assetUrl('/cup-icon.svg')} alt="The Sweet Cup" style={{ width: '36px', height: '36px' }} />
             <div>
               <h2 style={{ fontSize: '1.15rem', color: 'var(--pink-600)', margin: 0, fontWeight: 800 }}>
                 The Sweet Cup

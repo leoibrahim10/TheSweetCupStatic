@@ -2,7 +2,8 @@
 // Centralized REST API Service for The Sweet Cup
 // Connects React frontend directly to pure Node.js backend & Supabase
 
-const API_BASE = '/api';
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim();
+const API_BASE = rawApiBase.replace(/\/+$/, '');
 
 function getAuthHeaders() {
   const token = localStorage.getItem('tsc_user_token') || localStorage.getItem('tsc_admin_token');

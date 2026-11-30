@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Edit2, Trash2, Layers, AlertCircle, X, Check, Upload } from 'lucide-react';
 import { api } from '../../services/api';
+import { assetUrl } from '../../utils/assets';
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState([]);
@@ -165,7 +166,7 @@ export default function AdminCategoriesPage() {
               }}
             >
               <img
-                src={cat.image_url || '/product-placeholder.svg'}
+                src={cat.image_url || assetUrl('/product-placeholder.svg')}
                 alt={cat.name}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />

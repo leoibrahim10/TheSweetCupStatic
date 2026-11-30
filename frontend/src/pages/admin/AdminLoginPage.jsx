@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ShieldCheck, Lock, Mail, AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { assetUrl } from '../../utils/assets';
 
 export default function AdminLoginPage() {
   const { login, isAdmin } = useAuth();
@@ -63,7 +64,7 @@ export default function AdminLoginPage() {
         {/* Brand Logo & Header */}
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <img
-            src="/cup-icon.svg"
+            src={assetUrl('/cup-icon.svg')}
             alt="The Sweet Cup"
             style={{ width: '56px', height: '56px', margin: '0 auto 12px' }}
           />

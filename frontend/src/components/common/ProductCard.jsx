@@ -5,6 +5,7 @@ import { ShoppingBag, Eye, Heart } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { getProductPricing } from '../../utils/pricing';
 import { getStockStatus } from '../../utils/stockStatus';
+import { assetUrl } from '../../utils/assets';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
@@ -13,7 +14,7 @@ export default function ProductCard({ product }) {
   const displayImage =
     product.images && product.images.length > 0
       ? product.images[0]
-      : '/product-placeholder.svg';
+      : assetUrl('/product-placeholder.svg');
 
   return (
     <div
