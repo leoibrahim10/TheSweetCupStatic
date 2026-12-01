@@ -488,12 +488,26 @@ img {
   to { transform: translateX(0); opacity: 1; }
 }
 
-/* Print Styles for POS Billing Receipt */
+.print-only {
+  display: none;
+}
+
+/* Print Styles for POS Billing Receipt & Customer Order Invoice */
 @media print {
+  .print-only {
+    display: block !important;
+  }
+  .announcement-bar,
+  .navbar,
+  .footer,
+  .no-print {
+    display: none !important;
+  }
   body * {
     visibility: hidden;
   }
-  #printable-receipt, #printable-receipt * {
+  #printable-receipt, #printable-receipt *,
+  #printable-order-invoice, #printable-order-invoice * {
     visibility: visible;
   }
   #printable-receipt {
@@ -509,7 +523,19 @@ img {
     box-shadow: none;
     border: none;
   }
-  .no-print {
-    display: none !important;
+  #printable-order-invoice {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 !important;
+    padding: 24px !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+    border: 1px solid #E5E7EB !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

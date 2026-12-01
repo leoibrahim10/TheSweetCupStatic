@@ -44,9 +44,9 @@ export default function AdminInventoryPage() {
     images: []
   };
   const [form, setForm] = useState(initialForm);
-  const [imageInputUrl, setImageInputUrl] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Delete modal state
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -129,7 +129,7 @@ export default function AdminInventoryPage() {
       is_featured: Boolean(prod.is_featured),
       is_best_seller: Boolean(prod.is_best_seller),
       is_active: prod.is_active !== undefined ? Boolean(prod.is_active) : true,
-      images: prod.images ? [...prod.images] : []
+      images: prod.images?.length ? [prod.images[0]] : []
     });
     setIsEditing(true);
     setCurrentProductId(prod.id);
@@ -138,31 +138,17 @@ export default function AdminInventoryPage() {
     refreshCategories(prod.category_id || '');
   };
 
-  const handleAddImageUrl = () => {
-    if (!imageInputUrl.trim()) return;
-    if (form.images.length >= 5) {
-      setFormError('Maximum 5 images allowed per product.');
-      return;
-    }
-    setForm({ ...form, images: [...form.images, imageInputUrl.trim()] });
-    setImageInputUrl('');
-    setFormError('');
-  };
-
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (form.images.length >= 5) {
-      setFormError('Maximum 5 images allowed per product.');
-      return;
-    }
-
     if (file.size > 5 * 1024 * 1024) {
       setFormError('Image file exceeds maximum 5MB size limit.');
+      e.target.value = '';
       return;
     }
 
+    setUploadingImage(true);
     const reader = new FileReader();
     reader.onload = async () => {
       try {
@@ -175,22 +161,25 @@ export default function AdminInventoryPage() {
         if (uploadRes?.image_url) {
           setForm((prev) => ({
             ...prev,
-            images: [...prev.images, uploadRes.image_url]
+            images: [uploadRes.image_url]
           }));
           setFormError('');
         }
       } catch (err) {
         setFormError('Failed to upload image: ' + err.message);
+      } finally {
+        setUploadingImage(false);
+        e.target.value = '';
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleRemoveImage = (indexToRemove) => {
-    setForm({
-      ...form,
-      images: form.images.filter((_, idx) => idx !== indexToRemove)
-    });
+  const handleRemoveImage = () => {
+    setForm((prev) => ({
+      ...prev,
+      images: []
+    }));
   };
 
   const handleSaveProduct = async (e) => {
@@ -700,30 +689,27 @@ export default function AdminInventoryPage() {
                 </label>
               </div>
 
-              {/* Product Images (Up to 5 images per product) */}
+              {/* Single Product Cover Image Upload */}
               <div className="form-group" style={{ marginBottom: '24px' }}>
-                <label className="form-label">
-                  Product Images ({form.images.length}/5 maximum)
-                </label>
+                <label className="form-label">Product Cover Image</label>
 
-                {/* Previews before saving */}
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                  {form.images.map((imgUrl, idx) => (
+                {form.images[0] && (
+                  <div style={{ marginBottom: '12px' }}>
                     <div
-                      key={idx}
                       style={{
                         position: 'relative',
-                        width: '70px',
-                        height: '70px',
+                        width: '90px',
+                        height: '90px',
                         borderRadius: 'var(--radius-sm)',
                         overflow: 'hidden',
                         border: '1.5px solid var(--border-color)'
                       }}
                     >
-                      <img src={imgUrl} alt={`Upload ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={form.images[0]} alt="Product Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       <button
                         type="button"
-                        onClick={() => handleRemoveImage(idx)}
+                        onClick={handleRemoveImage}
+                        title="Remove Cover Image"
                         style={{
                           position: 'absolute',
                           top: '2px',
@@ -743,38 +729,22 @@ export default function AdminInventoryPage() {
                         <X size={12} />
                       </button>
                     </div>
-                  ))}
-                </div>
-
-                {form.images.length < 5 && (
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    <input
-                      type="url"
-                      placeholder="Paste image URL..."
-                      value={imageInputUrl}
-                      onChange={(e) => setImageInputUrl(e.target.value)}
-                      className="form-input"
-                      style={{ flexGrow: 1 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddImageUrl}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Add URL
-                    </button>
-                    <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                      <Upload size={15} />
-                      <span>Upload File</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        style={{ display: 'none' }}
-                      />
-                    </label>
                   </div>
                 )}
+
+                <div>
+                  <label className="btn btn-outline btn-sm" style={{ cursor: uploadingImage ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>
+                    <Upload size={15} />
+                    <span>{uploadingImage ? 'Uploading...' : form.images[0] ? 'Change Cover Image' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileUpload}
+                      disabled={uploadingImage}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>

@@ -2,8 +2,9 @@
 // Supabase client initialization for The Sweet Cup
 // Uses official @supabase/supabase-js with service role key for secure backend operations
 
+const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
-require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
 const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
@@ -34,6 +35,17 @@ if (isSupabaseConfigured()) {
   }
 }
 
+// Disposable stateless client for user auth calls so the singleton service-role client never acquires a user session
+function createAuthClient() {
+  if (!isSupabaseConfigured()) return null;
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY || SUPABASE_SERVICE_ROLE_KEY, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  });
+}
+
 // Function to create a client authenticated as a specific user (using their JWT)
 function createCustomerClient(userToken) {
   if (!isSupabaseConfigured()) return null;
@@ -52,6 +64,7 @@ function createCustomerClient(userToken) {
 
 module.exports = {
   supabase,
+  createAuthClient,
   createCustomerClient,
   isSupabaseConfigured,
   SUPABASE_URL,

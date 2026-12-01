@@ -304,6 +304,34 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* 3b. NEW ARRIVALS (latest products added by admin) */}
+      {!loading && newArrivals.length > 0 && (
+        <section style={{ padding: '70px 0', backgroundColor: '#FFF5FA' }}>
+          <div className="container">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '36px', flexWrap: 'wrap', gap: '16px' }}>
+              <div>
+                <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--pink-500)', textTransform: 'uppercase', letterSpacing: '1px' }}>
+                  Fresh From Our Shelf
+                </span>
+                <h2 style={{ fontSize: '2.1rem', color: 'var(--text-main)', margin: '4px 0 0' }}>
+                  New Arrivals
+                </h2>
+              </div>
+              <Link to="/products" className="btn btn-outline btn-sm">
+                <span>Browse Full Catalog</span>
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="product-grid">
+              {newArrivals.map((prod) => (
+                <ProductCard key={prod.id} product={prod} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 4. ABOUT SECTION PREVIEW */}
       <section style={{ padding: '70px 0', backgroundColor: 'var(--bg-pastel)' }}>
         <div className="container">

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, Sparkles, X, PackageOpen } from 'lucide-react';
 import { api } from '../../services/api';
 import ProductCard from '../../components/common/ProductCard';
+import CategoryCard from '../../components/common/CategoryCard';
 
 export default function AllProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,7 +44,12 @@ export default function AllProductsPage() {
           }).catch(() => ({ products: [] }))
         ]);
 
-        if (catRes?.categories) setCategories(catRes.categories);
+        if (catRes?.categories) {
+          const sortedCats = [...catRes.categories].sort(
+            (a, b) => (Number(a.display_order) || 0) - (Number(b.display_order) || 0)
+          );
+          setCategories(sortedCats);
+        }
         if (prodRes?.products) setProducts(prodRes.products);
       } catch (err) {
         console.error('Failed to load products:', err);
@@ -75,6 +81,8 @@ export default function AllProductsPage() {
   };
 
   const visibleProducts = products.slice(0, visibleCount);
+  const showCategoriesView = selectedCategory === 'all' && !search.trim();
+  const activeCategoryObj = categories.find((c) => c.id === selectedCategory);
 
   return (
     <div className="all-products-page" style={{ padding: '40px 0 80px' }}>
@@ -82,10 +90,16 @@ export default function AllProductsPage() {
         {/* Header Title */}
         <div style={{ marginBottom: '32px' }}>
           <h1 style={{ fontSize: '2.4rem', color: 'var(--pink-600)', marginBottom: '8px' }}>
-            All Stationery & Gifts
+            {showCategoriesView
+              ? 'All Categories'
+              : activeCategoryObj
+              ? `All products under ${activeCategoryObj.name} category`
+              : 'All Stationery & Gifts'}
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '1rem' }}>
-            Browse verified real-time inventory direct from our Supabase catalog.
+            {showCategoriesView
+              ? 'Select a category below to explore its products.'
+              : 'Browse verified real-time inventory direct from our Supabase catalog.'}
           </p>
         </div>
 
@@ -184,15 +198,18 @@ export default function AllProductsPage() {
             }}
           >
             <button
-              onClick={() => handleCategoryChange('all')}
+              onClick={() => handleCategoryChange(activeCategoryObj ? activeCategoryObj.id : 'all')}
               className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-primary' : 'btn-outline'}`}
             >
-              All Products
+              {activeCategoryObj
+                ? `All products under ${activeCategoryObj.name} category`
+                : 'All Categories'}
             </button>
             {categories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => handleCategoryChange(cat.id)}
+                onClick={() => handleCategoryChange(selectedCategory === cat.id ? 'all' : cat.id)}
+                title={selectedCategory === cat.id ? 'Click to return to All Categories' : `View ${cat.name}`}
                 className={`btn btn-sm ${selectedCategory === cat.id ? 'btn-primary' : 'btn-outline'}`}
               >
                 {cat.name}
@@ -201,13 +218,47 @@ export default function AllProductsPage() {
           </div>
         )}
 
-        {/* Products Grid or Attractive Empty State */}
+        {/* Categories View (until a category is selected) OR Products Grid */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
             <span style={{ fontSize: '1.1rem', color: 'var(--pink-600)', fontWeight: 700 }}>
-              🌸 Loading products from Supabase...
+              🌸 Loading from Supabase...
             </span>
           </div>
+        ) : showCategoriesView ? (
+          categories.length === 0 ? (
+            <div
+              className="sweet-card"
+              style={{
+                padding: '60px 24px',
+                textAlign: 'center',
+                maxWidth: '560px',
+                margin: '40px auto',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 'var(--radius-xl)'
+              }}
+            >
+              <PackageOpen size={48} color="#EC407A" style={{ margin: '0 auto 16px', opacity: 0.8 }} />
+              <h3 style={{ fontSize: '1.35rem', color: 'var(--text-main)', marginBottom: '8px' }}>
+                No Categories Available Yet
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.94rem', marginBottom: '20px', lineHeight: 1.6 }}>
+                Categories created in the Admin portal will appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                gap: '24px'
+              }}
+            >
+              {categories.map((cat) => (
+                <CategoryCard key={cat.id} category={cat} />
+              ))}
+            </div>
+          )
         ) : products.length === 0 ? (
           <div
             className="sweet-card"

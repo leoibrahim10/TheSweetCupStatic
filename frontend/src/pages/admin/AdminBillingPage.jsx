@@ -69,18 +69,56 @@ export default function AdminBillingPage() {
     }
   }
 
+  const upsertBillItem = (prod, qty) => {
+    const { activePrice } = getProductPricing(prod);
+    const safeQty = Math.max(1, Math.min(qty, Number(prod.quantity) || 1));
+    const lineTotal = parseFloat((safeQty * activePrice).toFixed(2));
+
+    setBillItems((prev) => {
+      const existingIndex = prev.findIndex((i) => i.product_id === prod.id);
+      if (existingIndex > -1) {
+        const updated = [...prev];
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          unit_price: activePrice,
+          quantity: safeQty,
+          max_stock: prod.quantity,
+          line_total: lineTotal
+        };
+        return updated;
+      }
+      return [
+        ...prev,
+        {
+          product_id: prod.id,
+          item_id: prod.item_id,
+          name: prod.name,
+          unit_price: activePrice,
+          quantity: safeQty,
+          max_stock: prod.quantity,
+          line_total: lineTotal
+        }
+      ];
+    });
+    return { activePrice, safeQty, lineTotal };
+  };
+
   const applyProductSelection = (prod) => {
     if (!prod) {
       setSelectedProductId('');
       setEntryPrice('');
+      setEntryQty(1);
       return;
     }
-    const { activePrice } = getProductPricing(prod);
+    const existing = billItems.find((i) => i.product_id === prod.id);
+    const initialQty = existing ? existing.quantity : 1;
+    const { lineTotal, safeQty } = upsertBillItem(prod, initialQty);
+
     setSelectedProductId(prod.id);
     setItemIdSearch(prod.item_id || '');
     setItemNameSearch(prod.name || '');
-    setEntryPrice(activePrice.toFixed(2));
-    setEntryQty(1);
+    setEntryQty(safeQty);
+    setEntryPrice(lineTotal.toFixed(2));
     setErrorMsg('');
   };
 
@@ -91,9 +129,39 @@ export default function AdminBillingPage() {
       setItemIdSearch('');
       setItemNameSearch('');
       setEntryPrice('');
+      setEntryQty(1);
       return;
     }
     applyProductSelection(prod);
+  };
+
+  const handleEntryQtyChange = (rawVal) => {
+    setEntryQty(rawVal);
+    if (!selectedProduct) return;
+
+    if (rawVal === '') {
+      setEntryPrice('');
+      return;
+    }
+
+    const parsed = parseInt(rawVal, 10);
+    if (isNaN(parsed) || parsed < 1) {
+      setErrorMsg('Quantity must be at least 1.');
+      return;
+    }
+
+    const maxStock = Number(selectedProduct.quantity) || 0;
+    if (parsed > maxStock) {
+      setErrorMsg(`Stock limit reached: Only ${maxStock} available for "${selectedProduct.name}".`);
+      const { lineTotal } = upsertBillItem(selectedProduct, maxStock);
+      setEntryQty(maxStock);
+      setEntryPrice(lineTotal.toFixed(2));
+      return;
+    }
+
+    const { lineTotal } = upsertBillItem(selectedProduct, parsed);
+    setEntryPrice(lineTotal.toFixed(2));
+    setErrorMsg('');
   };
 
   const handleItemIdInput = (val) => {
@@ -103,6 +171,7 @@ export default function AdminBillingPage() {
       setSelectedProductId('');
       setItemNameSearch('');
       setEntryPrice('');
+      setEntryQty(1);
       return;
     }
     const exactMatch = products.find((p) => (p.item_id || '').toLowerCase() === trimmed);
@@ -121,6 +190,7 @@ export default function AdminBillingPage() {
       setSelectedProductId('');
       setItemIdSearch('');
       setEntryPrice('');
+      setEntryQty(1);
       return;
     }
     const exactMatch = products.find((p) => (p.name || '').toLowerCase() === trimmed);
@@ -143,69 +213,16 @@ export default function AdminBillingPage() {
 
   const selectedProduct = products.find((p) => p.id === selectedProductId) || null;
 
-  // Handle adding an item to the bill
-  const handleAddItem = () => {
-    const prod =
-      selectedProduct ||
-      products.find(
-        (p) =>
-          (itemIdSearch.trim() && p.item_id.toLowerCase() === itemIdSearch.trim().toLowerCase()) ||
-          (itemNameSearch.trim() && p.name.toLowerCase() === itemNameSearch.trim().toLowerCase())
-      );
-
-    if (!prod) {
-      setErrorMsg('Please select a valid in-stock product.');
-      return;
-    }
-
-    const qty = parseInt(entryQty, 10);
-    if (isNaN(qty) || qty <= 0) {
-      setErrorMsg('Quantity must be at least 1.');
-      return;
-    }
-    if (qty > prod.quantity) {
-      setErrorMsg(`Cannot add ${qty}. Only ${prod.quantity} available in stock.`);
-      return;
-    }
-
-    const { activePrice } = getProductPricing(prod);
-    const existingIndex = billItems.findIndex((i) => i.product_id === prod.id);
-    if (existingIndex > -1) {
-      const newQty = billItems[existingIndex].quantity + qty;
-      if (newQty > prod.quantity) {
-        setErrorMsg(`Total quantity (${newQty}) exceeds available stock (${prod.quantity}).`);
-        return;
-      }
-      const updated = [...billItems];
-      updated[existingIndex].quantity = newQty;
-      updated[existingIndex].unit_price = activePrice;
-      updated[existingIndex].line_total = parseFloat((newQty * activePrice).toFixed(2));
-      setBillItems(updated);
-    } else {
-      setBillItems([
-        ...billItems,
-        {
-          product_id: prod.id,
-          item_id: prod.item_id,
-          name: prod.name,
-          unit_price: activePrice,
-          quantity: qty,
-          max_stock: prod.quantity,
-          line_total: parseFloat((qty * activePrice).toFixed(2))
-        }
-      ]);
-    }
-
-    setSelectedProductId('');
-    setItemIdSearch('');
-    setItemNameSearch('');
-    setEntryPrice('');
-    setEntryQty(1);
-    setErrorMsg('');
-  };
-
   const handleRemoveItem = (index) => {
+    const removed = billItems[index];
     setBillItems(billItems.filter((_, idx) => idx !== index));
+    if (removed && removed.product_id === selectedProductId) {
+      setSelectedProductId('');
+      setItemIdSearch('');
+      setItemNameSearch('');
+      setEntryPrice('');
+      setEntryQty(1);
+    }
   };
 
   const handleUpdateItemQty = (index, newQty) => {
@@ -217,10 +234,16 @@ export default function AdminBillingPage() {
       return;
     }
 
+    const lineTotal = parseFloat((qty * item.unit_price).toFixed(2));
     const updated = [...billItems];
     updated[index].quantity = qty;
-    updated[index].line_total = parseFloat((qty * item.unit_price).toFixed(2));
+    updated[index].line_total = lineTotal;
     setBillItems(updated);
+
+    if (item.product_id === selectedProductId) {
+      setEntryQty(qty);
+      setEntryPrice(lineTotal.toFixed(2));
+    }
     setErrorMsg('');
   };
 
@@ -276,6 +299,11 @@ export default function AdminBillingPage() {
 
         // Reset current bill form
         setBillItems([]);
+        setSelectedProductId('');
+        setItemIdSearch('');
+        setItemNameSearch('');
+        setEntryPrice('');
+        setEntryQty(1);
         setCustomerName('Walk-in Customer');
         setCustomerPhone('');
         setDiscountValue(0);
@@ -382,41 +410,72 @@ export default function AdminBillingPage() {
               Select Items
             </h3>
 
-            {/* Product Select Dropdown */}
-            <div className="form-group" style={{ marginBottom: '14px' }}>
-              <label className="form-label">Select Product</label>
-              <select
-                value={selectedProductId}
-                onChange={(e) => handleSelectChange(e.target.value)}
-                className="form-select"
-                disabled={loading}
-              >
-                <option value="">
-                  {loading ? 'Loading active stock...' : '-- Select Product (Item ID — Name) --'}
-                </option>
-                {filteredProducts.map((p) => {
-                  const { activePrice } = getProductPricing(p);
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {p.item_id} — {p.name} (₹{activePrice.toFixed(2)} | Stock: {p.quantity})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {/* Searchable / Auto-Populated Item ID, Item Name, Unit Price, Qty */}
+            {/* Product Select Dropdown + Inline Quantity (Right End) */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gridTemplateColumns: '1fr auto',
+                gap: '12px',
+                alignItems: 'end',
+                marginBottom: '14px'
+              }}
+            >
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Select Product</label>
+                <select
+                  value={selectedProductId}
+                  onChange={(e) => handleSelectChange(e.target.value)}
+                  className="form-select"
+                  disabled={loading}
+                >
+                  <option value="">
+                    {loading ? 'Loading active stock...' : '-- Select Product (Product ID — Name) --'}
+                  </option>
+                  {filteredProducts.map((p) => {
+                    const { activePrice } = getProductPricing(p);
+                    return (
+                      <option key={p.id} value={p.id}>
+                        {p.item_id} — {p.name} (₹{activePrice.toFixed(2)} | Stock: {p.quantity})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="form-group" style={{ margin: 0, width: '145px' }}>
+                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', gap: '4px' }}>
+                  <span>Qty</span>
+                  {selectedProduct && (
+                    <span style={{ color: 'var(--pink-600)', fontSize: '0.78rem', fontWeight: 700 }}>
+                      Stock: {selectedProduct.quantity}
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={selectedProduct ? selectedProduct.quantity : undefined}
+                  value={entryQty}
+                  onChange={(e) => handleEntryQtyChange(e.target.value)}
+                  disabled={!selectedProduct}
+                  className="form-input"
+                  style={{ textAlign: 'center', fontWeight: 700 }}
+                />
+              </div>
+            </div>
+
+            {/* Auto-Populated Product ID, Product Name, and Quantity-Based Price */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '12px',
                 marginBottom: '22px',
                 alignItems: 'end'
               }}
             >
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Item ID</label>
+                <label className="form-label">Product ID</label>
                 <input
                   type="text"
                   list="pos-item-ids"
@@ -435,13 +494,13 @@ export default function AdminBillingPage() {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Item Name</label>
+                <label className="form-label">Product Name</label>
                 <input
                   type="text"
                   list="pos-item-names"
                   value={itemNameSearch}
                   onChange={(e) => handleItemNameInput(e.target.value)}
-                  placeholder="Search item name"
+                  placeholder="Search product name"
                   className="form-input"
                 />
                 <datalist id="pos-item-names">
@@ -454,7 +513,12 @@ export default function AdminBillingPage() {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Price (₹)</label>
+                <label className="form-label">
+                  Price (₹)
+                  {selectedProduct && Number(entryQty) > 1
+                    ? ` (${Number(entryQty)} × ₹${getProductPricing(selectedProduct).activePrice.toFixed(2)})`
+                    : ''}
+                </label>
                 <input
                   type="text"
                   value={entryPrice ? `₹${entryPrice}` : ''}
@@ -469,30 +533,6 @@ export default function AdminBillingPage() {
                   }}
                 />
               </div>
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">
-                  Quantity{selectedProduct ? ` (Max ${selectedProduct.quantity})` : ''}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max={selectedProduct ? selectedProduct.quantity : undefined}
-                  value={entryQty}
-                  onChange={(e) => setEntryQty(e.target.value)}
-                  className="form-input"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddItem}
-                className="btn btn-primary"
-                style={{ height: '44px', padding: '0 20px' }}
-              >
-                <Plus size={18} />
-                <span>Add Item</span>
-              </button>
             </div>
 
             {/* Bill Line Items Table */}
@@ -500,8 +540,8 @@ export default function AdminBillingPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                 <thead>
                   <tr style={{ backgroundColor: 'var(--pink-50)', color: 'var(--text-muted)', borderBottom: '2px solid var(--border-color)' }}>
-                    <th style={{ padding: '10px 12px' }}>Item ID</th>
-                    <th style={{ padding: '10px 12px' }}>Product</th>
+                    <th style={{ padding: '10px 12px' }}>Product ID</th>
+                    <th style={{ padding: '10px 12px' }}>Product Name</th>
                     <th style={{ padding: '10px 12px' }}>Price</th>
                     <th style={{ padding: '10px 12px' }}>Qty</th>
                     <th style={{ padding: '10px 12px' }}>Total</th>

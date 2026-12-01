@@ -7,24 +7,28 @@ import { api } from '../../services/api';
 export default function OrderConfirmationPage() {
   const { id } = useParams();
   const location = useLocation();
-  const [order, setOrder] = useState(location.state?.order || null);
-  const [loading, setLoading] = useState(!order);
+  const initialOrder = location.state?.order || null;
+  const [order, setOrder] = useState(initialOrder);
+  const [loading, setLoading] = useState(!initialOrder || !initialOrder.customer_name);
 
   useEffect(() => {
     async function loadOrder() {
-      if (!order && id) {
+      const targetId = id && id !== 'undefined' ? id : initialOrder?.order_id || initialOrder?.order_number;
+      if ((!order || !order.customer_name) && targetId) {
         try {
-          const res = await api.getOrderById(id);
+          const res = await api.getOrderById(targetId);
           if (res?.order) setOrder(res.order);
         } catch (err) {
           console.error('Failed to load order:', err);
         } finally {
           setLoading(false);
         }
+      } else {
+        setLoading(false);
       }
     }
     loadOrder();
-  }, [id, order]);
+  }, [id, order, initialOrder]);
 
   if (loading) {
     return (
@@ -57,7 +61,7 @@ export default function OrderConfirmationPage() {
     <div className="order-confirmation-page" style={{ padding: '60px 0 100px' }}>
       <div className="container container-narrow">
         {/* Animated Celebration Header */}
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+        <div className="no-print" style={{ textAlign: 'center', marginBottom: '40px' }}>
           <div
             style={{
               width: '84px',
@@ -93,8 +97,27 @@ export default function OrderConfirmationPage() {
           </p>
         </div>
 
-        {/* Order Details Card */}
-        <div className="sweet-card" style={{ padding: '40px', backgroundColor: '#FFFFFF', marginBottom: '32px' }}>
+        {/* Order Details Card / Printable Invoice */}
+        <div id="printable-order-invoice" className="sweet-card" style={{ padding: '40px', backgroundColor: '#FFFFFF', marginBottom: '32px' }}>
+          {/* Print-Only Store Header */}
+          <div
+            className="print-only"
+            style={{
+              textAlign: 'center',
+              borderBottom: '2px solid #F8BBD0',
+              paddingBottom: '14px',
+              marginBottom: '20px'
+            }}
+          >
+            <h2 style={{ margin: '0 0 4px', color: '#D81B60', fontSize: '1.5rem' }}>THE SWEET CUP</h2>
+            <div style={{ fontSize: '0.85rem', color: '#555' }}>
+              Cute things, sweet feelings • Korean Stationery &amp; Gift Store
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#666', marginTop: '4px' }}>
+              Mama’s Joint Road, 5th Main, 3rd Cross, beside Malnad Cafe | Phone: 9480078655 | thesweetcup3@gmail.com
+            </div>
+          </div>
+
           {/* Top Bar with Order Number & Status */}
           <div
             style={{
@@ -170,11 +193,17 @@ export default function OrderConfirmationPage() {
               </strong>
               <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{order.email}</div>
             </div>
-            <div style={{ gridColumn: '1 / -1' }}>
+            <div>
+              <strong style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                Payment Method
+              </strong>
+              <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{order.payment_method || 'Pending'}</div>
+            </div>
+            <div>
               <strong style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                 Shipping Address
               </strong>
-              <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{order.delivery_address}</div>
+              <div style={{ fontWeight: 700, color: 'var(--text-main)', wordBreak: 'break-word' }}>{order.delivery_address}</div>
             </div>
           </div>
 
@@ -183,7 +212,7 @@ export default function OrderConfirmationPage() {
             Items Ordered
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
-            {(order.items || []).map((item, idx) => (
+            {(order.items || order.order_items || []).map((item, idx) => (
               <div
                 key={idx}
                 style={{
@@ -213,7 +242,7 @@ export default function OrderConfirmationPage() {
           {/* Totals */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
             <div style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>
-              Subtotal: <strong>₹{Number(order.subtotal).toFixed(2)}</strong>
+              Subtotal: <strong>₹{Number(order.subtotal ?? order.total_amount ?? 0).toFixed(2)}</strong>
             </div>
             <div style={{ fontSize: '0.95rem', color: '#2E7D32' }}>
               Shipping: <strong>FREE</strong>
@@ -234,7 +263,7 @@ export default function OrderConfirmationPage() {
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
+        <div className="no-print" style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
           <Link to="/" className="btn btn-primary btn-lg">
             <span>Continue Shopping</span>
             <ArrowRight size={18} />

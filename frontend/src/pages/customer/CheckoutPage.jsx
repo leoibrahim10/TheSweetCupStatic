@@ -18,6 +18,7 @@ export default function CheckoutPage() {
     phone: '',
     email: '',
     delivery_address: '',
+    payment_method: 'Cash on Delivery',
     notes: ''
   });
 
@@ -148,6 +149,7 @@ export default function CheckoutPage() {
         phone: formData.phone.trim(),
         email: formData.email.trim(),
         delivery_address: formData.delivery_address.trim(),
+        payment_method: formData.payment_method,
         notes: formData.notes.trim(),
         items: cartItems.map((item) => ({
           product_id: item.id,
@@ -159,7 +161,8 @@ export default function CheckoutPage() {
 
       if (res?.success && res?.order) {
         clearCart();
-        navigate(`/order-confirmation/${res.order.id}`, { state: { order: res.order } });
+        const confirmId = res.order.id || res.order.order_id || res.order.order_number;
+        navigate(`/order-confirmation/${confirmId}`, { state: { order: res.order } });
       } else {
         throw new Error(res.message || 'Failed to place order.');
       }
@@ -331,6 +334,26 @@ export default function CheckoutPage() {
               </div>
 
               <div className="form-group">
+                <label className="form-label" htmlFor="checkout-payment-method">Payment Method *</label>
+                <select
+                  id="checkout-payment-method"
+                  name="payment_method"
+                  value={formData.payment_method}
+                  onChange={handleChange}
+                  className="form-select"
+                  required
+                >
+                  <option value="Cash on Delivery">Cash on Delivery</option>
+                  <option value="UPI">UPI (We will integrate after)</option>
+                </select>
+                <p style={{ margin: '8px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                  {formData.payment_method === 'UPI'
+                    ? 'Online UPI payment integration will be added soon. Your order is reserved with Payment Status: PENDING and our team will share UPI details at 9480078655.'
+                    : 'Pay in cash when your order is delivered. Order status is saved with Payment Status: PENDING.'}
+                </p>
+              </div>
+
+              <div className="form-group">
                 <label className="form-label">Special Delivery Notes (Optional)</label>
                 <input
                   type="text"
@@ -449,8 +472,8 @@ export default function CheckoutPage() {
                   color: 'var(--text-muted)'
                 }}
               >
-                🔒 Stock and prices are atomically verified by Supabase PostgreSQL. Payment status will be set to{' '}
-                <strong>PENDING</strong>.
+                🔒 Stock and prices are atomically verified by Supabase PostgreSQL. Selected payment method:{' '}
+                <strong>{formData.payment_method}</strong> (Payment Status: <strong>PENDING</strong>).
               </div>
 
               <button
@@ -459,7 +482,11 @@ export default function CheckoutPage() {
                 className="btn btn-primary btn-lg"
                 style={{ width: '100%', padding: '16px', fontSize: '1.05rem' }}
               >
-                {submitting ? 'Placing Order...' : 'Place Order (Payment On Hold)'}
+                {submitting
+                  ? 'Placing Order...'
+                  : formData.payment_method === 'UPI'
+                  ? 'Place Order (UPI — Integration Pending)'
+                  : 'Place Order (Cash on Delivery)'}
               </button>
             </div>
           </div>

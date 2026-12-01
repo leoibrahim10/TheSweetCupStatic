@@ -8,7 +8,7 @@
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const Router = require('./utils/router');
 const { parseJsonBody } = require('./utils/bodyParser');

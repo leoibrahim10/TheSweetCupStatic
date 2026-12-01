@@ -10,7 +10,7 @@ async function createOrder(req, res) {
       return sendError(res, 401, 'Guest checkout is not permitted. Please sign in or register to place your order.');
     }
 
-    const { customer_name, phone, email, delivery_address, items, notes } = req.body || {};
+    const { customer_name, phone, email, delivery_address, items, notes, payment_method } = req.body || {};
 
     if (!customer_name || !phone || !email || !delivery_address) {
       return sendError(
@@ -24,6 +24,8 @@ async function createOrder(req, res) {
       return sendError(res, 400, 'Your shopping bag is empty. Please add stationery items before checkout.');
     }
 
+    const normalizedMethod = payment_method === 'UPI' ? 'UPI' : 'Cash on Delivery';
+
     const order = await dataService.createOrder({
       user_id: req.user.id,
       customer_name: customer_name.trim(),
@@ -31,6 +33,7 @@ async function createOrder(req, res) {
       email: email.trim(),
       delivery_address: delivery_address.trim(),
       items,
+      payment_method: normalizedMethod,
       notes: notes ? notes.trim() : ''
     });
 

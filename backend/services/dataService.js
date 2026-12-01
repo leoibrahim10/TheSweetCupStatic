@@ -2,12 +2,55 @@
 // Supabase-exclusive Data Service for The Sweet Cup
 // Zero local mock data or fictional inventory. Communicates directly with Supabase PostgreSQL.
 
-const { supabase, isSupabaseConfigured } = require('../config/supabase');
+const { supabase, createAuthClient, isSupabaseConfigured } = require('../config/supabase');
 
 function ensureSupabase() {
   if (!isSupabaseConfigured() || !supabase) {
     throw new Error('Supabase database is not configured. Please check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
   }
+}
+
+function isMissingDiscountedPriceColumn(error) {
+  const msg = String(error?.message || '');
+  return (
+    msg.includes('discounted_price') &&
+    (msg.includes('does not exist') || error?.code === '42703' || error?.code === 'PGRST204')
+  );
+}
+
+const PRODUCT_SELECT_WITH_RELATIONS = (includeDiscount) => `
+  id,
+  item_id,
+  category_id,
+  name,
+  description,
+  price,
+  ${includeDiscount ? 'discounted_price,' : ''}
+  quantity,
+  is_active,
+  is_featured,
+  is_best_seller,
+  created_at,
+  updated_at,
+  categories ( id, name, slug ),
+  product_images ( id, image_url, display_order )
+`;
+
+async function fetchProductForPricing(productId) {
+  let { data, error } = await supabase
+    .from('products')
+    .select('id, item_id, name, price, discounted_price, quantity, is_active')
+    .eq('id', productId)
+    .single();
+
+  if (error && isMissingDiscountedPriceColumn(error)) {
+    ({ data, error } = await supabase
+      .from('products')
+      .select('id, item_id, name, price, quantity, is_active')
+      .eq('id', productId)
+      .single());
+  }
+  return { data, error };
 }
 
 function getEffectiveUnitPrice(price, discountedPrice) {
@@ -37,6 +80,21 @@ function parseDiscountedPrice(rawDiscountedPrice, basePrice) {
     throw new Error('Discounted price must be strictly less than the regular price.');
   }
   return parseFloat(parsed.toFixed(2));
+}
+
+function formatOrderRecord(order) {
+  if (!order) return null;
+  const rawNotes = String(order.notes || '');
+  const methodMatch = /^\[Payment Method:\s*([^\]]+)\]\s*(.*)$/is.exec(rawNotes.trim());
+  const extractedMethod = methodMatch ? methodMatch[1].trim() : null;
+  const cleanNotes = methodMatch ? methodMatch[2].trim() : rawNotes;
+
+  return {
+    ...order,
+    payment_method: order.payment_method || extractedMethod || 'Pending',
+    notes: cleanNotes,
+    items: order.order_items || order.items || []
+  };
 }
 
 function formatProductRecord(p) {
@@ -201,68 +259,59 @@ class DataService {
   // =========================================================================
   async getProducts({ category_id, search, sort, is_active, stock }) {
     ensureSupabase();
-    let query = supabase
-      .from('products')
-      .select(`
-        id,
-        item_id,
-        category_id,
-        name,
-        description,
-        price,
-        discounted_price,
-        quantity,
-        is_active,
-        is_featured,
-        is_best_seller,
-        created_at,
-        updated_at,
-        categories ( id, name, slug ),
-        product_images ( id, image_url, display_order )
-      `);
+    const buildQuery = (includeDiscount) => {
+      let query = supabase
+        .from('products')
+        .select(PRODUCT_SELECT_WITH_RELATIONS(includeDiscount));
 
-    // Filter active products (pass is_active='all' for admin inventory to see archived items too)
-    if (is_active === 'all') {
-      // No is_active filter; return both active and deactivated products
-    } else if (is_active !== undefined) {
-      const activeFlag = is_active === 'true' || is_active === true;
-      query = query.eq('is_active', activeFlag);
-    } else {
-      query = query.eq('is_active', true);
+      // Filter active products (pass is_active='all' for admin inventory to see archived items too)
+      if (is_active === 'all') {
+        // No is_active filter; return both active and deactivated products
+      } else if (is_active !== undefined) {
+        const activeFlag = is_active === 'true' || is_active === true;
+        query = query.eq('is_active', activeFlag);
+      } else {
+        query = query.eq('is_active', true);
+      }
+
+      // Filter by Category
+      if (category_id && category_id !== 'all') {
+        query = query.eq('category_id', category_id);
+      }
+
+      // Filter by Search Query
+      if (search && search.trim()) {
+        const q = search.trim();
+        query = query.or(`name.ilike.%${q}%,item_id.ilike.%${q}%,description.ilike.%${q}%`);
+      }
+
+      // Filter by Stock Status
+      if (stock === 'in_stock') {
+        query = query.gt('quantity', 0);
+      } else if (stock === 'out_of_stock') {
+        query = query.eq('quantity', 0);
+      } else if (stock === 'low_stock') {
+        query = query.gt('quantity', 0).lte('quantity', 5);
+      }
+
+      // Sorting
+      if (sort === 'price_asc') {
+        query = query.order('price', { ascending: true });
+      } else if (sort === 'price_desc') {
+        query = query.order('price', { ascending: false });
+      } else if (sort === 'name') {
+        query = query.order('name', { ascending: true });
+      } else {
+        query = query.order('created_at', { ascending: false });
+      }
+
+      return query;
+    };
+
+    let { data, error } = await buildQuery(true);
+    if (error && isMissingDiscountedPriceColumn(error)) {
+      ({ data, error } = await buildQuery(false));
     }
-
-    // Filter by Category
-    if (category_id && category_id !== 'all') {
-      query = query.eq('category_id', category_id);
-    }
-
-    // Filter by Search Query
-    if (search && search.trim()) {
-      const q = search.trim();
-      query = query.or(`name.ilike.%${q}%,item_id.ilike.%${q}%,description.ilike.%${q}%`);
-    }
-
-    // Filter by Stock Status
-    if (stock === 'in_stock') {
-      query = query.gt('quantity', 0);
-    } else if (stock === 'out_of_stock') {
-      query = query.eq('quantity', 0);
-    } else if (stock === 'low_stock') {
-      query = query.gt('quantity', 0).lte('quantity', 5);
-    }
-
-    // Sorting
-    if (sort === 'price_asc') {
-      query = query.order('price', { ascending: true });
-    } else if (sort === 'price_desc') {
-      query = query.order('price', { ascending: false });
-    } else if (sort === 'name') {
-      query = query.order('name', { ascending: true });
-    } else {
-      query = query.order('created_at', { ascending: false });
-    }
-
-    const { data, error } = await query;
     if (error) {
       if (error.code === 'PGRST205' || error.message.includes('schema cache')) {
         throw new Error("Supabase tables not initialized. Please run 'supabase/schema.sql' in your Supabase SQL Editor.");
@@ -291,33 +340,23 @@ class DataService {
     ensureSupabase();
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
-    let query = supabase
-      .from('products')
-      .select(`
-        id,
-        item_id,
-        category_id,
-        name,
-        description,
-        price,
-        discounted_price,
-        quantity,
-        is_active,
-        is_featured,
-        is_best_seller,
-        created_at,
-        updated_at,
-        categories ( id, name, slug ),
-        product_images ( id, image_url, display_order )
-      `);
+    const buildByIdQuery = (includeDiscount) => {
+      let query = supabase
+        .from('products')
+        .select(PRODUCT_SELECT_WITH_RELATIONS(includeDiscount));
 
-    if (isUuid) {
-      query = query.eq('id', id);
-    } else {
-      query = query.eq('item_id', id);
+      if (isUuid) {
+        query = query.eq('id', id);
+      } else {
+        query = query.eq('item_id', id);
+      }
+      return query.maybeSingle();
+    };
+
+    let { data, error } = await buildByIdQuery(true);
+    if (error && isMissingDiscountedPriceColumn(error)) {
+      ({ data, error } = await buildByIdQuery(false));
     }
-
-    const { data, error } = await query.maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) return null;
 
@@ -369,24 +408,38 @@ class DataService {
       generatedItemId = `TSC-${String(nextNum).padStart(4, '0')}`;
     }
 
-    const { data: product, error: prodErr } = await supabase
+    const insertPayload = {
+      item_id: generatedItemId,
+      category_id,
+      name: name.trim(),
+      description: description || '',
+      price: parseFloat(parsedPrice.toFixed(2)),
+      discounted_price: parsedDiscountedPrice,
+      quantity: parseInt(quantity, 10) || 0,
+      is_active: true,
+      is_featured: Boolean(is_featured),
+      is_best_seller: Boolean(is_best_seller)
+    };
+
+    let { data: product, error: prodErr } = await supabase
       .from('products')
-      .insert([
-        {
-          item_id: generatedItemId,
-          category_id,
-          name: name.trim(),
-          description: description || '',
-          price: parseFloat(parsedPrice.toFixed(2)),
-          discounted_price: parsedDiscountedPrice,
-          quantity: parseInt(quantity, 10) || 0,
-          is_active: true,
-          is_featured: Boolean(is_featured),
-          is_best_seller: Boolean(is_best_seller)
-        }
-      ])
+      .insert([insertPayload])
       .select()
       .single();
+
+    if (prodErr && isMissingDiscountedPriceColumn(prodErr)) {
+      if (parsedDiscountedPrice !== null) {
+        throw new Error(
+          'Your Supabase products table is missing the discounted_price column. Run: ALTER TABLE public.products ADD COLUMN IF NOT EXISTS discounted_price NUMERIC(10,2) DEFAULT NULL;'
+        );
+      }
+      const { discounted_price: _omit, ...fallbackPayload } = insertPayload;
+      ({ data: product, error: prodErr } = await supabase
+        .from('products')
+        .insert([fallbackPayload])
+        .select()
+        .single());
+    }
 
     if (prodErr) throw new Error(prodErr.message);
 
@@ -427,11 +480,19 @@ class DataService {
     if (updates.is_best_seller !== undefined) prodUpdates.is_best_seller = Boolean(updates.is_best_seller);
 
     if (updates.price !== undefined || updates.discounted_price !== undefined) {
-      const { data: existingProd, error: fetchErr } = await supabase
+      let { data: existingProd, error: fetchErr } = await supabase
         .from('products')
         .select('price, discounted_price')
         .eq('id', id)
         .maybeSingle();
+
+      if (fetchErr && isMissingDiscountedPriceColumn(fetchErr)) {
+        ({ data: existingProd, error: fetchErr } = await supabase
+          .from('products')
+          .select('price')
+          .eq('id', id)
+          .maybeSingle());
+      }
 
       if (fetchErr || !existingProd) {
         throw new Error('Product not found.');
@@ -456,12 +517,27 @@ class DataService {
       }
     }
 
-    const { data: product, error: prodErr } = await supabase
+    let { data: product, error: prodErr } = await supabase
       .from('products')
       .update(prodUpdates)
       .eq('id', id)
       .select()
       .single();
+
+    if (prodErr && isMissingDiscountedPriceColumn(prodErr)) {
+      if (prodUpdates.discounted_price !== undefined && prodUpdates.discounted_price !== null) {
+        throw new Error(
+          'Your Supabase products table is missing the discounted_price column. Run: ALTER TABLE public.products ADD COLUMN IF NOT EXISTS discounted_price NUMERIC(10,2) DEFAULT NULL;'
+        );
+      }
+      const { discounted_price: _omit, ...fallbackUpdates } = prodUpdates;
+      ({ data: product, error: prodErr } = await supabase
+        .from('products')
+        .update(fallbackUpdates)
+        .eq('id', id)
+        .select()
+        .single());
+    }
 
     if (prodErr) throw new Error(prodErr.message);
 
@@ -556,7 +632,7 @@ class DataService {
   // =========================================================================
   // ORDERS & CHECKOUT (Atomic Transaction, Linked to Customer Account, Payment on Hold)
   // =========================================================================
-  async createOrder({ user_id, customer_name, phone, email, delivery_address, items, notes }) {
+  async createOrder({ user_id, customer_name, phone, email, delivery_address, items, notes, payment_method = 'Cash on Delivery' }) {
     ensureSupabase();
 
     if (!user_id) {
@@ -569,6 +645,10 @@ class DataService {
       throw new Error('Order must contain at least one item.');
     }
 
+    const safeMethod = payment_method === 'UPI' ? 'UPI' : 'Cash on Delivery';
+    const cleanedUserNotes = String(notes || '').trim();
+    const combinedNotes = `[Payment Method: ${safeMethod}]${cleanedUserNotes ? ` ${cleanedUserNotes}` : ''}`;
+
     // Try executing the PostgreSQL atomic RPC function
     const { data: rpcResult, error: rpcError } = await supabase.rpc('create_order_atomic', {
       p_user_id: user_id,
@@ -576,12 +656,23 @@ class DataService {
       p_phone: phone.trim(),
       p_email: email.trim(),
       p_delivery_address: delivery_address.trim(),
-      p_notes: notes || '',
+      p_notes: combinedNotes,
       p_items: items
     });
 
     if (!rpcError && rpcResult) {
-      return rpcResult;
+      const createdId = rpcResult.order_id || rpcResult.id;
+      if (createdId) {
+        const fullOrder = await this.getOrderById(createdId, user_id, false);
+        if (fullOrder) {
+          return fullOrder;
+        }
+      }
+      return formatOrderRecord({
+        ...rpcResult,
+        id: createdId,
+        payment_method: safeMethod
+      });
     }
 
     // Fallback: If RPC function is not yet installed in Supabase SQL editor, execute secure server transaction
@@ -594,11 +685,7 @@ class DataService {
     const validatedItems = [];
 
     for (const item of items) {
-      const { data: product, error: fetchErr } = await supabase
-        .from('products')
-        .select('id, item_id, name, price, discounted_price, quantity, is_active')
-        .eq('id', item.product_id)
-        .single();
+      const { data: product, error: fetchErr } = await fetchProductForPricing(item.product_id);
 
       if (fetchErr || !product) {
         throw new Error(`Product not found (ID: ${item.product_id})`);
@@ -651,7 +738,7 @@ class DataService {
           total_amount: parseFloat(subtotal.toFixed(2)),
           order_status: 'Pending',
           payment_status: 'Pending', // STRICT COMPLIANCE: Payment is ON HOLD
-          notes: notes || ''
+          notes: combinedNotes
         }
       ])
       .select()
@@ -672,10 +759,10 @@ class DataService {
 
     await supabase.from('order_items').insert(orderItemRecords);
 
-    return {
+    return formatOrderRecord({
       ...order,
       items: orderItemRecords
-    };
+    });
   }
 
   async getOrders({ user_id, status, search, isAdmin = false } = {}) {
@@ -712,7 +799,7 @@ class DataService {
 
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    return data || [];
+    return (data || []).map(formatOrderRecord);
   }
 
   async getOrderById(id, requestingUserId = null, isAdmin = false) {
@@ -749,7 +836,7 @@ class DataService {
       throw new Error('Access denied: You are not authorized to view this order.');
     }
 
-    return data;
+    return formatOrderRecord(data);
   }
 
   async updateOrderStatus(id, newStatus) {
@@ -825,11 +912,7 @@ class DataService {
 
     const productMap = new Map();
     for (const [productId, totalQty] of qtyByProductId.entries()) {
-      const { data: product, error: fetchErr } = await supabase
-        .from('products')
-        .select('id, item_id, name, price, discounted_price, quantity, is_active')
-        .eq('id', productId)
-        .single();
+      const { data: product, error: fetchErr } = await fetchProductForPricing(productId);
 
       if (fetchErr || !product) {
         throw new Error(`Product not found (ID: ${productId})`);
@@ -1161,7 +1244,8 @@ class DataService {
   // =========================================================================
   async loginWithSupabase(email, password) {
     ensureSupabase();
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const authClient = createAuthClient();
+    const { data, error } = await authClient.auth.signInWithPassword({
       email,
       password
     });
@@ -1191,47 +1275,69 @@ class DataService {
 
   async registerCustomer(email, password, fullName, phone) {
     ensureSupabase();
-    const { data, error } = await supabase.auth.signUp({
-      email,
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    // Create the confirmed Supabase user via Admin API so local/storefront sign-ups
+    // never fail from Supabase's free-tier confirmation email rate limit (2/hr) or pending email confirmation.
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: cleanEmail,
       password,
-      options: {
-        data: {
-          full_name: fullName,
-          phone: phone || ''
-        }
+      email_confirm: true,
+      user_metadata: {
+        full_name: fullName,
+        phone: phone || ''
       }
     });
 
     if (error || !data?.user) {
-      throw new Error(error?.message || 'Registration failed');
+      const msg = error?.message || 'Registration failed';
+      if (msg.toLowerCase().includes('already') || msg.toLowerCase().includes('exists')) {
+        throw new Error('An account with this email already exists. Please sign in instead.');
+      }
+      throw new Error(msg);
     }
 
-    // Ensure profile row exists
-    await supabase
+    // Ensure profile row exists with strict customer role
+    const { error: profileErr } = await supabase
       .from('profiles')
       .upsert({
         id: data.user.id,
-        email: data.user.email,
+        email: data.user.email || cleanEmail,
         full_name: fullName,
         phone: phone || '',
-        role: 'customer' // Strictly customer
+        role: 'customer'
       });
+
+    if (profileErr) {
+      throw new Error(profileErr.message || 'Failed to create customer profile');
+    }
+
+    const signInClient = createAuthClient();
+    const { data: signInData, error: signInErr } = await signInClient.auth.signInWithPassword({
+      email: cleanEmail,
+      password
+    });
+
+    if (signInErr || !signInData?.session?.access_token) {
+      throw new Error(signInErr?.message || 'Account created, please sign in with your password.');
+    }
 
     return {
       user: {
         id: data.user.id,
-        email: data.user.email,
+        email: data.user.email || cleanEmail,
         full_name: fullName,
         phone: phone || '',
         role: 'customer'
       },
-      token: data.session?.access_token
+      token: signInData.session.access_token
     };
   }
 
   async forgotPassword(email, redirectTo) {
     ensureSupabase();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const authClient = createAuthClient();
+    const { error } = await authClient.auth.resetPasswordForEmail(email, {
       redirectTo
     });
 
@@ -1246,7 +1352,8 @@ class DataService {
     let userId = null;
 
     if (tokenHash) {
-      const { data, error } = await supabase.auth.verifyOtp({
+      const authClient = createAuthClient();
+      const { data, error } = await authClient.auth.verifyOtp({
         token_hash: tokenHash,
         type: 'recovery'
       });

@@ -22,6 +22,7 @@ export default function AdminCategoriesPage() {
   const [fixedCategoryNumber, setFixedCategoryNumber] = useState(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   const nextCategoryNumber =
     categories.reduce((max, cat) => Math.max(max, Number(cat.display_order) || 0), 0) + 1;
@@ -67,6 +68,40 @@ export default function AdminCategoriesPage() {
     setCurrentId(cat.id);
     setFormError('');
     setModalOpen(true);
+  };
+
+  const handleCoverUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError('Cover image file exceeds maximum 5MB size limit.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingCover(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const uploadRes = await api.uploadImage({
+          file_name: file.name,
+          file_data: reader.result,
+          content_type: file.type
+        });
+
+        if (uploadRes?.image_url) {
+          setForm((prev) => ({ ...prev, image_url: uploadRes.image_url }));
+          setFormError('');
+        }
+      } catch (err) {
+        setFormError('Failed to upload cover image: ' + err.message);
+      } finally {
+        setUploadingCover(false);
+        e.target.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSave = async (e) => {
@@ -279,14 +314,60 @@ export default function AdminCategoriesPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Cover Image URL</label>
-                <input
-                  type="url"
-                  value={form.image_url}
-                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                  placeholder="https://..."
-                  className="form-input"
-                />
+                <label className="form-label">Category Cover Image</label>
+
+                {form.image_url && (
+                  <div style={{ marginBottom: '12px' }}>
+                    <div
+                      style={{
+                        position: 'relative',
+                        width: '90px',
+                        height: '90px',
+                        borderRadius: 'var(--radius-sm)',
+                        overflow: 'hidden',
+                        border: '1.5px solid var(--border-color)'
+                      }}
+                    >
+                      <img src={form.image_url} alt="Category Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, image_url: '' }))}
+                        title="Remove Cover Image"
+                        style={{
+                          position: 'absolute',
+                          top: '2px',
+                          right: '2px',
+                          background: 'rgba(0,0,0,0.6)',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '50%',
+                          width: '20px',
+                          height: '20px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="btn btn-outline btn-sm" style={{ cursor: uploadingCover ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>
+                    <Upload size={15} />
+                    <span>{uploadingCover ? 'Uploading...' : form.image_url ? 'Change Cover Image' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCoverUpload}
+                      disabled={uploadingCover}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="form-group">
